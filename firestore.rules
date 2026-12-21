@@ -1,0 +1,239 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidBlueprint(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.clientName is string && data.clientName.size() <= 120 &&
+        data.location is string && data.location.size() <= 200 &&
+        data.engineerName is string && data.engineerName.size() <= 120 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.voltageV is int && data.voltageV >= 12 && data.voltageV <= 1000 &&
+        data.phaseConfig is string && data.phaseConfig in ['1F+N+T', '2F+N+T', '3F+N+T'] &&
+        data.powerFactor is number && data.powerFactor >= 0.5 && data.powerFactor <= 1.0 &&
+        data.scaleLabel is string && data.scaleLabel in ['1:25', '1:50', '1:75', '1:100', '1:200'] &&
+        data.widthMeters is number && data.widthMeters >= 3.0 && data.widthMeters <= 200.0 &&
+        data.heightMeters is number && data.heightMeters >= 3.0 && data.heightMeters <= 200.0 &&
+        data.sheetStyle is string && data.sheetStyle in ['WHITE_CAD', 'BLUEPRINT', 'DARK_CAD'] &&
+        data.componentCount is int && data.componentCount >= 0 && data.componentCount <= 2000 &&
+        data.wireCount is int && data.wireCount >= 0 && data.wireCount <= 5000 &&
+        data.roomCount is int && data.roomCount >= 0 && data.roomCount <= 500 &&
+        data.totalWatts is number && data.totalWatts >= 0.0 && data.totalWatts <= 10000000.0;
+    }
+
+    function isValidComponent(data, userId) {
+      return data.userId == userId &&
+        data.typeKey is string && data.typeKey.size() >= 1 && data.typeKey.size() <= 64 &&
+        data.label is string && data.label.size() <= 40 &&
+        data.circuitName is string && data.circuitName.size() >= 1 && data.circuitName.size() <= 30 &&
+        data.xMeters is number && data.xMeters >= 0.0 && data.xMeters <= 200.0 &&
+        data.yMeters is number && data.yMeters >= 0.0 && data.yMeters <= 200.0 &&
+        data.rotationDeg is int && data.rotationDeg in [0, 90, 180, 270] &&
+        data.powerWatts is number && data.powerWatts >= 0.0 && data.powerWatts <= 500000.0 &&
+        data.breakerAmps is int && data.breakerAmps >= 0 && data.breakerAmps <= 1000 &&
+        data.wireGauge is string && data.wireGauge.size() <= 40 &&
+        data.mountHeightM is number && data.mountHeightM >= 0.0 && data.mountHeightM <= 20.0 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300));
+    }
+
+    function isValidWire(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.fromComponentId) &&
+        isValidId(data.toComponentId) &&
+        data.fromComponentId != data.toComponentId &&
+        data.circuitType is string && data.circuitType in ['LIGHTING', 'OUTLETS', 'POWER', 'MAIN_FEED', 'GROUND', 'DATA'] &&
+        data.circuitName is string && data.circuitName.size() >= 1 && data.circuitName.size() <= 30 &&
+        data.wireGauge is string && data.wireGauge.size() <= 40 &&
+        data.conduitSpec is string && data.conduitSpec.size() <= 40 &&
+        data.orthogonal is bool;
+    }
+
+    function isValidRoom(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.xMeters is number && data.xMeters >= 0.0 && data.xMeters <= 200.0 &&
+        data.yMeters is number && data.yMeters >= 0.0 && data.yMeters <= 200.0 &&
+        data.widthMeters is number && data.widthMeters >= 0.5 && data.widthMeters <= 200.0 &&
+        data.heightMeters is number && data.heightMeters >= 0.5 && data.heightMeters <= 200.0;
+    }
+
+    match /users/{userId}/blueprints/{blueprintId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(blueprintId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(blueprintId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'clientName', 'location', 'engineerName',
+          'voltageV', 'phaseConfig', 'powerFactor', 'scaleLabel',
+          'widthMeters', 'heightMeters', 'sheetStyle',
+          'componentCount', 'wireCount', 'roomCount', 'totalWatts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'clientName', 'location', 'engineerName', 'notes',
+          'voltageV', 'phaseConfig', 'powerFactor', 'scaleLabel',
+          'widthMeters', 'heightMeters', 'sheetStyle',
+          'componentCount', 'wireCount', 'roomCount', 'totalWatts',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidBlueprint(incoming(), userId) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+        isValidId(blueprintId) &&
+        isValidBlueprint(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'clientName', 'location', 'engineerName', 'notes',
+          'voltageV', 'phaseConfig', 'powerFactor', 'scaleLabel',
+          'widthMeters', 'heightMeters', 'sheetStyle',
+          'componentCount', 'wireCount', 'roomCount', 'totalWatts',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(blueprintId);
+
+      match /components/{componentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(blueprintId) && isValidId(componentId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(componentId) &&
+          incoming().keys().hasAll([
+            'userId', 'typeKey', 'label', 'circuitName', 'xMeters', 'yMeters',
+            'rotationDeg', 'powerWatts', 'breakerAmps', 'wireGauge', 'mountHeightM',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'typeKey', 'label', 'circuitName', 'xMeters', 'yMeters',
+            'rotationDeg', 'powerWatts', 'breakerAmps', 'wireGauge', 'mountHeightM',
+            'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidComponent(incoming(), userId) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(componentId) &&
+          isValidComponent(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'typeKey', 'label', 'circuitName', 'xMeters', 'yMeters',
+            'rotationDeg', 'powerWatts', 'breakerAmps', 'wireGauge', 'mountHeightM',
+            'notes', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(blueprintId) && isValidId(componentId);
+      }
+
+      match /wires/{wireId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(blueprintId) && isValidId(wireId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(wireId) &&
+          incoming().keys().hasAll([
+            'userId', 'fromComponentId', 'toComponentId', 'circuitType',
+            'circuitName', 'wireGauge', 'conduitSpec', 'orthogonal',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'fromComponentId', 'toComponentId', 'circuitType',
+            'circuitName', 'wireGauge', 'conduitSpec', 'orthogonal',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidWire(incoming(), userId) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(wireId) &&
+          isValidWire(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fromComponentId', 'toComponentId', 'circuitType',
+            'circuitName', 'wireGauge', 'conduitSpec', 'orthogonal',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(blueprintId) && isValidId(wireId);
+      }
+
+      match /rooms/{roomId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(blueprintId) && isValidId(roomId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(roomId) &&
+          incoming().keys().hasAll([
+            'userId', 'name', 'xMeters', 'yMeters', 'widthMeters', 'heightMeters',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'xMeters', 'yMeters', 'widthMeters', 'heightMeters',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidRoom(incoming(), userId) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) &&
+          isValidId(blueprintId) &&
+          isValidId(roomId) &&
+          isValidRoom(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'xMeters', 'yMeters', 'widthMeters', 'heightMeters',
+            'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(blueprintId) && isValidId(roomId);
+      }
+    }
+  }
+}

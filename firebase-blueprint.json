@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "Blueprint": {
+      "title": "Blueprint",
+      "description": "An electrical blueprint project authored by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Project title." },
+        "clientName": { "type": "string", "description": "Client or owner name." },
+        "location": { "type": "string", "description": "Installation address or site." },
+        "engineerName": { "type": "string", "description": "Responsible technician or engineer." },
+        "notes": { "type": "string", "description": "Optional technical notes." },
+        "voltageV": { "type": "integer", "description": "Nominal system voltage in volts." },
+        "phaseConfig": { "type": "string", "enum": ["1F+N+T", "2F+N+T", "3F+N+T"], "description": "System phase wiring configuration." },
+        "powerFactor": { "type": "number", "description": "Design power factor (0.50 to 1.00)." },
+        "scaleLabel": { "type": "string", "enum": ["1:25", "1:50", "1:75", "1:100", "1:200"], "description": "Drawing scale." },
+        "widthMeters": { "type": "number", "description": "Real blueprint width in meters." },
+        "heightMeters": { "type": "number", "description": "Real blueprint height in meters." },
+        "sheetStyle": { "type": "string", "enum": ["WHITE_CAD", "BLUEPRINT", "DARK_CAD"], "description": "Canvas theme." },
+        "componentCount": { "type": "integer", "description": "Cached count of placed components." },
+        "wireCount": { "type": "integer", "description": "Cached count of wiring segments." },
+        "roomCount": { "type": "integer", "description": "Cached count of room enclosures." },
+        "totalWatts": { "type": "number", "description": "Cached total installed power in watts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "clientName", "location", "engineerName", "voltageV", "phaseConfig", "powerFactor", "scaleLabel", "widthMeters", "heightMeters", "sheetStyle", "componentCount", "wireCount", "roomCount", "totalWatts", "createdAt", "updatedAt"]
+    },
+    "BlueprintComponent": {
+      "title": "BlueprintComponent",
+      "description": "An electrical symbol placed inside a blueprint.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "typeKey": { "type": "string", "description": "Catalog component identifier." },
+        "label": { "type": "string", "description": "User-facing tag such as L1, TC-2, AC-1." },
+        "circuitName": { "type": "string", "description": "Assigned circuit identifier such as C1, C2." },
+        "xMeters": { "type": "number", "description": "Horizontal position in meters." },
+        "yMeters": { "type": "number", "description": "Vertical position in meters." },
+        "rotationDeg": { "type": "integer", "description": "Rotation in degrees (0, 90, 180, 270)." },
+        "powerWatts": { "type": "number", "description": "Real rated load power in watts." },
+        "breakerAmps": { "type": "integer", "description": "Assigned thermal-magnetic breaker rating in amps." },
+        "wireGauge": { "type": "string", "description": "Assigned conductor gauge e.g. #12 AWG (4 mm2)." },
+        "mountHeightM": { "type": "number", "description": "Mounting height above floor in meters." },
+        "notes": { "type": "string", "description": "Optional installation notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "typeKey", "label", "circuitName", "xMeters", "yMeters", "rotationDeg", "powerWatts", "breakerAmps", "wireGauge", "mountHeightM", "createdAt", "updatedAt"]
+    },
+    "BlueprintWire": {
+      "title": "BlueprintWire",
+      "description": "A conduit/wire segment linking two electrical components.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "fromComponentId": { "type": "string", "description": "Source component document ID." },
+        "toComponentId": { "type": "string", "description": "Destination component document ID." },
+        "circuitType": { "type": "string", "enum": ["LIGHTING", "OUTLETS", "POWER", "MAIN_FEED", "GROUND", "DATA"], "description": "Circuit wiring category." },
+        "circuitName": { "type": "string", "description": "Circuit identifier such as C1." },
+        "wireGauge": { "type": "string", "description": "Conductor gauge." },
+        "conduitSpec": { "type": "string", "description": "Conduit diameter/type e.g. EMT 1/2." },
+        "orthogonal": { "type": "boolean", "description": "Whether drawn as 90-degree orthogonal routing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "fromComponentId", "toComponentId", "circuitType", "circuitName", "wireGauge", "conduitSpec", "orthogonal", "createdAt", "updatedAt"]
+    },
+    "BlueprintRoom": {
+      "title": "BlueprintRoom",
+      "description": "A rectangular architectural room/wall enclosure on the floorplan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Room label e.g. Sala, Cocina, Dormitorio." },
+        "xMeters": { "type": "number", "description": "Left edge in meters." },
+        "yMeters": { "type": "number", "description": "Top edge in meters." },
+        "widthMeters": { "type": "number", "description": "Width in meters." },
+        "heightMeters": { "type": "number", "description": "Height in meters." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "name", "xMeters", "yMeters", "widthMeters", "heightMeters", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/blueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/Blueprint" },
+      "description": "Per-user electrical blueprint metadata and summary metrics."
+    },
+    "/users/{userId}/blueprints/{blueprintId}/components/{componentId}": {
+      "schema": { "$ref": "#/entities/BlueprintComponent" },
+      "description": "Placed electrical components inside a blueprint."
+    },
+    "/users/{userId}/blueprints/{blueprintId}/wires/{wireId}": {
+      "schema": { "$ref": "#/entities/BlueprintWire" },
+      "description": "Electrical conduit/wire connections inside a blueprint."
+    },
+    "/users/{userId}/blueprints/{blueprintId}/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/BlueprintRoom" },
+      "description": "Architectural room rectangles/walls inside a blueprint."
+    }
+  }
+}

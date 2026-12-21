@@ -1,0 +1,6 @@
+{
+  "name": "ElectroPlano",
+  "description": "Editor de planos eléctricos profesionales con símbolos normalizados, cálculo real de cargas, exportación a PDF y envío por correo o WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
