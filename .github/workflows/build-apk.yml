@@ -20,26 +20,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses and install SDK platform
+      - name: Verify pre-installed Android SDK and accept licenses
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-37" "platforms;android-36" "build-tools;36.0.0" || true
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "Using Android SDK at: $SDK_DIR"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || true)"
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-37" || "$SDKMANAGER" "platforms;android-36" || true
+            "$SDKMANAGER" "build-tools;36.0.0" || true
+          else
+            echo "sdkmanager not found; relying on pre-installed SDK packages"
+          fi
+          ls -la "$SDK_DIR/platforms" || true
 
       - name: Restore debug keystore
         run: |
           if [ -f debug.keystore ]; then
             echo "debug.keystore already present"
           elif [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             echo "Restored debug.keystore from debug.keystore.base64"
           else
             keytool -genkeypair -v \
@@ -61,7 +72,7 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK for direct download
+      - name: Prepare APK file
         run: cp app/build/outputs/apk/debug/app-debug.apk ElectroPlano.apk
 
       - name: Upload APK artifact
@@ -72,6 +83,7 @@ jobs:
           retention-days: 30
 
       - name: Publish direct APK download in GitHub Releases
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
