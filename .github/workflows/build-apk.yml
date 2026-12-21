@@ -26,24 +26,27 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Verify pre-installed Android SDK and accept licenses
+      - name: Install Android SDK 37.0 and build-tools 37.0.0
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "Using Android SDK at: $SDK_DIR"
           SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
             SDKMANAGER="$(command -v sdkmanager || true)"
           fi
+          echo "Using sdkmanager: $SDKMANAGER"
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-            "$SDKMANAGER" "platforms;android-37" || "$SDKMANAGER" "platforms;android-36" || true
-            "$SDKMANAGER" "build-tools;36.0.0" || true
-          else
-            echo "sdkmanager not found; relying on pre-installed SDK packages"
+            "$SDKMANAGER" --update > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" || \
+              "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0" || true
           fi
+          echo "Installed platforms:"
           ls -la "$SDK_DIR/platforms" || true
+          echo "Installed build-tools:"
+          ls -la "$SDK_DIR/build-tools" || true
 
       - name: Restore debug keystore
         run: |
@@ -62,15 +65,28 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
-            echo "Generated new debug.keystore — add this SHA-1 to Firebase Console:"
-            keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
+            echo "### SHA-1 para registrar en Firebase Console" >> "$GITHUB_STEP_SUMMARY"
+            keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
           fi
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
+      - name: Verify repo files and prepare Gradle
+        run: |
+          echo "Checking required files..."
+          ls -la
+          ls -la gradle/wrapper || true
+          chmod +x gradlew 2>/dev/null || true
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          if [ -f gradle/wrapper/gradle-wrapper.jar ] && [ -f gradlew ]; then
+            GRADLE_CMD="./gradlew"
+          else
+            echo "gradle-wrapper.jar missing — downloading Gradle 9.3.1..."
+            curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d /tmp/
+            GRADLE_CMD="/tmp/gradle-9.3.1/bin/gradle"
+          fi
+          $GRADLE_CMD :app:assembleDebug --no-daemon --stacktrace
 
       - name: Prepare APK file
         run: cp app/build/outputs/apk/debug/app-debug.apk ElectroPlano.apk
