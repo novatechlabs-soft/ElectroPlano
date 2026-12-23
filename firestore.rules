@@ -526,6 +526,7 @@ service cloud.firestore {
           incoming().keys().hasAll(['userId','catalogId','category','name','manufacturer','model','asset3d','xMm','yMm','zMm','rotationXDeg','rotationYDeg','rotationZDeg','widthMm','heightMm','depthMm','terminalIds','createdAt','updatedAt']) &&
           incoming().keys().hasOnly(['userId','catalogId','category','name','manufacturer','model','asset3d','xMm','yMm','zMm','rotationXDeg','rotationYDeg','rotationZDeg','widthMm','heightMm','depthMm','terminalIds','createdAt','updatedAt']) &&
           incoming().userId == userId &&
+          isValidPanelComponent(incoming(), userId) &&
           incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 100 &&
           incoming().category is string && incoming().category.size() <= 40 &&
           incoming().xMm is number && incoming().xMm >= 0 && incoming().xMm <= 3000 &&
@@ -538,6 +539,7 @@ service cloud.firestore {
           isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
         allow update: if isOwner(userId) && isValidId(panelId) && isValidId(componentId) &&
           incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+          isValidPanelComponent(incoming(), userId) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['catalogId','category','name','manufacturer','model','asset3d','xMm','yMm','zMm','rotationXDeg','rotationYDeg','rotationZDeg','widthMm','heightMm','depthMm','terminalIds','updatedAt']) &&
           isValidTimestamp(incoming().updatedAt);
         allow delete: if isOwner(userId) && isValidId(panelId) && isValidId(componentId);
@@ -550,6 +552,7 @@ service cloud.firestore {
           incoming().keys().hasAll(['userId','fromComponentId','fromTerminalId','toComponentId','toTerminalId','circuitKind','conductorColor','conductorSectionMm2','routePoints','createdAt','updatedAt']) &&
           incoming().keys().hasOnly(['userId','fromComponentId','fromTerminalId','toComponentId','toTerminalId','circuitKind','conductorColor','conductorSectionMm2','routePoints','createdAt','updatedAt']) &&
           incoming().userId == userId &&
+          isValidPanelConnection(incoming(), userId) &&
           isValidId(incoming().fromComponentId) && isValidId(incoming().toComponentId) &&
           incoming().fromTerminalId is string && incoming().fromTerminalId.size() > 0 && incoming().fromTerminalId.size() <= 64 &&
           incoming().toTerminalId is string && incoming().toTerminalId.size() > 0 && incoming().toTerminalId.size() <= 64 &&
@@ -560,6 +563,7 @@ service cloud.firestore {
           isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
         allow update: if isOwner(userId) && isValidId(panelId) && isValidId(connectionId) &&
           incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+          isValidPanelConnection(incoming(), userId) &&
           incoming().diff(existing()).affectedKeys().hasOnly(['fromComponentId','fromTerminalId','toComponentId','toTerminalId','circuitKind','conductorColor','conductorSectionMm2','routePoints','updatedAt']) &&
           isValidTimestamp(incoming().updatedAt);
         allow delete: if isOwner(userId) && isValidId(panelId) && isValidId(connectionId);
