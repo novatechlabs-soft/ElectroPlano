@@ -64,9 +64,14 @@ class PanelRepository(
         val userId = uid()
         val cleanName = name.trim().take(100)
         require(cleanName.isNotEmpty()) { "El nombre del tablero es obligatorio." }
-        require(widthMm in 100.0..3000.0 && heightMm in 100.0..3000.0 && depthMm in 50.0..1500.0) {
+        require(kind in setOf("GENERAL", "MOTOR_SINGLE_PHASE", "MOTOR_THREE_PHASE", "STAR_DELTA", "CUSTOM")) {
+            "El tipo de tablero no es válido."
+        }
+        require(widthMm.isFinite() && heightMm.isFinite() && depthMm.isFinite() &&
+            widthMm in 100.0..3000.0 && heightMm in 100.0..3000.0 && depthMm in 50.0..1500.0) {
             "Las dimensiones del gabinete están fuera de los límites permitidos."
         }
+        val cleanLinkedBlueprintId = linkedBlueprintId.trim().take(128)
         val ref = panels(userId).document()
         ref.set(
             mapOf(
@@ -74,7 +79,7 @@ class PanelRepository(
                 "name" to cleanName,
                 "description" to description.trim().take(500),
                 "kind" to kind,
-                "linkedBlueprintId" to linkedBlueprintId.trim().take(128),
+                "linkedBlueprintId" to cleanLinkedBlueprintId,
                 "enclosureWidthMm" to widthMm,
                 "enclosureHeightMm" to heightMm,
                 "enclosureDepthMm" to depthMm,
@@ -92,37 +97,74 @@ class PanelRepository(
     suspend fun saveComponent(panelId: String, component: PanelComponent): Result<String> = runCatching {
         val userId = uid()
         require(panelId.isNotBlank())
+        require(component.id.isBlank() || component.id.matches(Regex("^[A-Za-z0-9_-]{1,128}$")))
         require(component.name.isNotBlank() && component.name.length <= 100)
+        require(component.xMm.isFinite() && component.yMm.isFinite() && component.zMm.isFinite())
+        require(component.rotationXDeg.isFinite() && component.rotationYDeg.isFinite() && component.rotationZDeg.isFinite())
+        require(component.widthMm.isFinite() && component.heightMm.isFinite() && component.depthMm.isFinite())
         require(component.xMm in 0.0..3000.0 && component.yMm in 0.0..3000.0 && component.zMm in 0.0..1500.0)
         require(component.widthMm in 1.0..1000.0 && component.heightMm in 1.0..2000.0 && component.depthMm in 1.0..1000.0)
-        val ref = components(userId, panelId).document()
-        val data = component.toMap(userId) + mapOf(
-            "createdAt" to FieldValue.serverTimestamp(),
+        require(component.terminalIds.size <= 64 && component.terminalIds.all { it.isNotBlank() && it.length <= 64 })
+        val isNew = component.id.isBlank()
+        val ref = if (isNew) components(userId, panelId).document()
+            else components(userId, panelId).document(component.id)
+        val panelRef = panels(userId).document(panelId)
+        val batch = db.batch()
+        val componentData = component.toMap(userId)
+        if (isNew) {
+            batch.set(ref, componentData + mapOf(
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+        } else {
+            batch.update(ref, componentData + ("updatedAt" to FieldValue.serverTimestamp()))
+        }
+        val panelUpdate = mutableMapOf<String, Any>(
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        ref.set(data).await()
-        panels(userId).document(panelId).update(
-            mapOf("componentCount" to FieldValue.increment(1), "updatedAt" to FieldValue.serverTimestamp())
-        ).await()
+        if (isNew) panelUpdate["componentCount"] = FieldValue.increment(1)
+        batch.update(panelRef, panelUpdate)
+        batch.commit().await()
         ref.id
     }
 
     suspend fun saveConnection(panelId: String, connection: PanelConnection): Result<String> = runCatching {
         val userId = uid()
         require(panelId.isNotBlank())
+        require(connection.id.isBlank() || connection.id.matches(Regex("^[A-Za-z0-9_-]{1,128}$")))
         require(connection.fromComponentId.isNotBlank() && connection.toComponentId.isNotBlank())
-        require(connection.fromTerminalId.isNotBlank() && connection.toTerminalId.isNotBlank())
-        require(connection.fromComponentId != connection.toComponentId || connection.fromTerminalId != connection.toTerminalId)
-        require(connection.routePoints.size <= 200)
-        val ref = connections(userId, panelId).document()
-        val data = connection.toMap(userId) + mapOf(
-            "createdAt" to FieldValue.serverTimestamp(),
+        require(connection.fromTerminalId.isNotBlank() && connection.fromTerminalId.length <= 64)
+        require(connection.toTerminalId.isNotBlank() && connection.toTerminalId.length <= 64)
+        require(connection.fromComponentId != connection.toComponentId ||
+            connection.fromTerminalId != connection.toTerminalId)
+        require(connection.circuitKind in setOf("POWER", "CONTROL", "PROTECTION", "GROUND", "AUXILIARY"))
+        require(connection.conductorColor.matches(Regex("^#[0-9A-Fa-f]{6}$")))
+        require(connection.conductorSectionMm2.isFinite() &&
+            connection.conductorSectionMm2 > 0.0 && connection.conductorSectionMm2 <= 240.0)
+        require(connection.routePoints.size <= 200 && connection.routePoints.all { point ->
+            point.isNotEmpty() && point.keys.all { it in setOf("x", "y", "z") } &&
+                point.values.all { it.isFinite() }
+        })
+        val isNew = connection.id.isBlank()
+        val ref = if (isNew) connections(userId, panelId).document()
+            else connections(userId, panelId).document(connection.id)
+        val panelRef = panels(userId).document(panelId)
+        val batch = db.batch()
+        val connectionData = connection.toMap(userId)
+        if (isNew) {
+            batch.set(ref, connectionData + mapOf(
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            ))
+        } else {
+            batch.update(ref, connectionData + ("updatedAt" to FieldValue.serverTimestamp()))
+        }
+        val panelUpdate = mutableMapOf<String, Any>(
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        ref.set(data).await()
-        panels(userId).document(panelId).update(
-            mapOf("connectionCount" to FieldValue.increment(1), "updatedAt" to FieldValue.serverTimestamp())
-        ).await()
+        if (isNew) panelUpdate["connectionCount"] = FieldValue.increment(1)
+        batch.update(panelRef, panelUpdate)
+        batch.commit().await()
         ref.id
     }
 
