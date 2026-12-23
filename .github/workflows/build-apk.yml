@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           echo "### Archivos del repositorio" >> "$GITHUB_STEP_SUMMARY"
-          for f in gradlew gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties app/build.gradle.kts app/google-services.json debug.keystore.base64 .env.example; do
+          for f in gradlew gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties app/build.gradle.kts app/google-services.json .env.example; do
             if [ -f "$f" ]; then
               echo "- OK: \`$f\` ($(wc -c < "$f") bytes)" >> "$GITHUB_STEP_SUMMARY"
             else
@@ -106,43 +106,33 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Restore or generate debug keystore
+      - name: Restore permanent debug keystore from GitHub secret
         shell: bash
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          KEYSTORE_OK=0
-          if [ -f debug.keystore ] && keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-            KEYSTORE_OK=1
-            KEYSTORE_MSG="debug.keystore ya existia y es valido."
-          elif [ -f debug.keystore.base64 ]; then
-            if tr -cd 'A-Za-z0-9+/=' < debug.keystore.base64 | base64 -d > debug.keystore 2>/dev/null \
-              && keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-              KEYSTORE_OK=1
-              KEYSTORE_MSG="debug.keystore restaurado correctamente desde debug.keystore.base64."
-            else
-              rm -f debug.keystore
-            fi
+          set -euo pipefail
+
+          if [ -z "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::Falta configurar el secreto DEBUG_KEYSTORE_BASE64 en GitHub."
+            exit 1
           fi
 
-          if [ "$KEYSTORE_OK" -eq 0 ]; then
-            keytool -genkeypair -noprompt \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-            KEYSTORE_MSG="Se genero un debug.keystore nuevo (si falla Google Sign-In, registra este SHA-1 en Firebase Console)."
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > debug.keystore
+
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            rm -f debug.keystore
+            echo "::error::DEBUG_KEYSTORE_BASE64 no contiene un keystore valido o la contraseña/alias no coincide."
+            exit 1
           fi
 
           {
             echo ""
-            echo "### Firma Debug"
-            echo "$KEYSTORE_MSG"
-            echo '```'
-            keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
-            echo '```'
+            echo "### Firma Debug permanente"
+            echo "Keystore restaurado y validado desde el secreto DEBUG_KEYSTORE_BASE64."
+            echo ' ```'
+            keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:"
+            echo ' ```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Debug APK
