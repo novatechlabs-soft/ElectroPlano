@@ -1,4 +1,5 @@
 name: Build ElectroPlano APK
+# Pull requests compile the branch without publishing releases.
 
 on:
   push:
