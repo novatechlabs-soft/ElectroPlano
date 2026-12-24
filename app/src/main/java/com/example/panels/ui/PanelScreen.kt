@@ -56,7 +56,8 @@ import kotlinx.coroutines.flow.catch
 fun PanelScreen(
     repository: PanelRepository,
     blueprints: List<Blueprint>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenPanel: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -137,7 +138,7 @@ fun PanelScreen(
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(panels, key = { it.id }) { panel ->
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPanel(panel.id) },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                         ) {
