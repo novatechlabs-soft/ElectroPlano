@@ -40,6 +40,14 @@ class PanelRepository(
         }
     }
 
+    fun observePanel(panelId: String): Flow<ElectricalPanel?> {
+        require(panelId.isNotBlank())
+        val userId = uid()
+        return panels(userId).document(panelId).snapshots().map { snapshot ->
+            snapshot.toObject(ElectricalPanel::class.java)
+        }
+    }
+
     fun observeComponents(panelId: String): Flow<List<PanelComponent>> {
         require(panelId.isNotBlank())
         val userId = uid()
@@ -174,6 +182,44 @@ class PanelRepository(
         panels(userId).document(panelId).update(
             mapOf("viewMode" to mode, "updatedAt" to FieldValue.serverTimestamp())
         ).await()
+    }
+
+    suspend fun updateEnclosure(
+        panelId: String,
+        widthMm: Double,
+        heightMm: Double,
+        depthMm: Double
+    ): Result<Unit> = runCatching {
+        require(panelId.isNotBlank())
+        require(widthMm.isFinite() && widthMm in 100.0..3000.0)
+        require(heightMm.isFinite() && heightMm in 100.0..3000.0)
+        require(depthMm.isFinite() && depthMm in 50.0..1500.0)
+        val userId = uid()
+        panels(userId).document(panelId).update(
+            mapOf(
+                "enclosureWidthMm" to widthMm,
+                "enclosureHeightMm" to heightMm,
+                "enclosureDepthMm" to depthMm,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun deleteComponent(panelId: String, componentId: String): Result<Unit> = runCatching {
+        require(panelId.isNotBlank() && componentId.isNotBlank())
+        val userId = uid()
+        val componentRef = components(userId, panelId).document(componentId)
+        val panelRef = panels(userId).document(panelId)
+        val batch = db.batch()
+        batch.delete(componentRef)
+        batch.update(
+            panelRef,
+            mapOf(
+                "componentCount" to FieldValue.increment(-1),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+        batch.commit().await()
     }
 
     private fun PanelComponent.toMap(userId: String): Map<String, Any> = mapOf(
