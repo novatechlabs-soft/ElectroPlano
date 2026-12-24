@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.example.panels.data.PanelRepository
 import com.example.panels.model.ElectricalPanel
 import com.example.panels.model.PanelCatalog
-import com.example.panels.model.PanelCatalogItem
 import com.example.panels.model.PanelComponent
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
@@ -73,7 +72,10 @@ fun PanelEditorScreen(
 
     LaunchedEffect(panelId, repository) {
         repository.observePanel(panelId)
-            .catch { error = it.localizedMessage ?: "No se pudo cargar el tablero." }
+            .catch {
+                error = it.localizedMessage ?: "No se pudo cargar el tablero."
+                loading = false
+            }
             .collect {
                 panel = it
                 loading = false
@@ -81,7 +83,10 @@ fun PanelEditorScreen(
     }
     LaunchedEffect(panelId, repository) {
         repository.observeComponents(panelId)
-            .catch { error = it.localizedMessage ?: "No se pudieron cargar los componentes." }
+            .catch {
+                error = it.localizedMessage ?: "No se pudieron cargar los componentes."
+                loading = false
+            }
             .collect { components = it }
     }
 
