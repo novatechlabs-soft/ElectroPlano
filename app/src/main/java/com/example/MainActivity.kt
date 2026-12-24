@@ -101,13 +101,13 @@ private fun AuthenticatedFlow(
     }
 
     AnimatedContent(
-        targetState = listOf(activeBlueprintId, activePanelId, showPanels, currentUserId),
+        targetState = Triple(activeBlueprintId, activePanelId, showPanels),
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "app_route"
     ) { route ->
-        val bpId = route[0]
-        val panelId = route[1]
-        val panelsOpen = route[2] == true
+        val bpId = route.first
+        val panelId = route.second
+        val panelsOpen = route.third
         if (bpId == null && panelId != null) {
             PanelEditorScreen(
                 panelId = panelId,
