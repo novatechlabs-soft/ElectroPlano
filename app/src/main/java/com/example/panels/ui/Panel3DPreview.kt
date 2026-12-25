@@ -33,11 +33,11 @@ fun Panel3DPreview(
             materialLoader.createColorInstance(Color(0xFF465568)), // CAD enclosure
             materialLoader.createColorInstance(Color(0xFFDCE5EE)), // CAD backplate
             materialLoader.createColorInstance(Color(0xFF3275B8)), // CAD devices
-            materialLoader.createColorInstance(Color(0xFF77818A), 0.72f, 0.28f), // realistic enclosure
-            materialLoader.createColorInstance(Color(0xFFB6B2A8), 0.18f, 0.62f), // realistic backplate
-            materialLoader.createColorInstance(Color(0xFF252B31), 0.25f, 0.48f), // realistic protection
-            materialLoader.createColorInstance(Color(0xFF315D86), 0.18f, 0.52f), // realistic control
-            materialLoader.createColorInstance(Color(0xFFB1B7BB), 0.58f, 0.34f) // realistic distribution
+            materialLoader.createColorInstance(Color(0xFF77818A), 0.72, 0.28), // realistic enclosure
+            materialLoader.createColorInstance(Color(0xFFB6B2A8), 0.18, 0.62), // realistic backplate
+            materialLoader.createColorInstance(Color(0xFF252B31), 0.25, 0.48), // realistic protection
+            materialLoader.createColorInstance(Color(0xFF315D86), 0.18, 0.52), // realistic control
+            materialLoader.createColorInstance(Color(0xFFB1B7BB), 0.58, 0.34) // realistic distribution
         )
     }
 
@@ -46,9 +46,9 @@ fun Panel3DPreview(
     val plateMaterial = materials[if (cad) 1 else 4]
     val defaultDeviceMaterial = materials[if (cad) 2 else 5]
 
-    val width = (panel.enclosureWidthMm / 1000f).coerceIn(0.1f, 3f)
-    val height = (panel.enclosureHeightMm / 1000f).coerceIn(0.1f, 3f)
-    val depth = (panel.enclosureDepthMm / 1000f).coerceIn(0.05f, 1.5f)
+    val width = (panel.enclosureWidthMm / 1000.0).toFloat().coerceIn(0.1f, 3f)
+    val height = (panel.enclosureHeightMm / 1000.0).toFloat().coerceIn(0.1f, 3f)
+    val depth = (panel.enclosureDepthMm / 1000.0).toFloat().coerceIn(0.05f, 1.5f)
     val frame = 0.025f
     val innerWidth = (width - frame * 2f).coerceAtLeast(0.05f)
     val innerHeight = (height - frame * 2f).coerceAtLeast(0.05f)
@@ -98,12 +98,12 @@ fun Panel3DPreview(
         }
 
         components.forEach { component ->
-            val componentWidth = (component.widthMm / 1000f).coerceIn(0.006f, innerWidth)
-            val componentHeight = (component.heightMm / 1000f).coerceIn(0.012f, innerHeight)
-            val componentDepth = (component.depthMm / 1000f).coerceIn(0.008f, depth * 0.8f)
-            val x = -width / 2f + component.xMm / 1000f + componentWidth / 2f
-            val y = height / 2f - component.yMm / 1000f - componentHeight / 2f
-            val z = depth / 2f - componentDepth / 2f - 0.018f
+            val componentWidth = (component.widthMm / 1000.0).toFloat().coerceIn(0.006f, innerWidth)
+            val componentHeight = (component.heightMm / 1000.0).toFloat().coerceIn(0.012f, innerHeight)
+            val componentDepth = (component.depthMm / 1000.0).toFloat().coerceIn(0.008f, depth * 0.8f)
+            val x = (-width / 2.0 + component.xMm / 1000.0 + componentWidth / 2.0).toFloat()
+            val y = (height / 2.0 - component.yMm / 1000.0 - componentHeight / 2.0).toFloat()
+            val z = (depth / 2f - componentDepth / 2f - 0.018f).toFloat()
             val deviceMaterial = when {
                 cad -> defaultDeviceMaterial
                 component.category.contains("CONTROL", ignoreCase = true) -> materials[6]
