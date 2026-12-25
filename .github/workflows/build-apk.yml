@@ -1,10 +1,12 @@
 name: Build ElectroPlano APK
+# Pull requests compile the branch without publishing releases.
 
 on:
   push:
     branches:
       - main
       - master
+      - feature/panel-designer-foundation
   pull_request:
     branches:
       - main
@@ -198,7 +200,7 @@ jobs:
           retention-days: 30
 
       - name: Publish direct APK download in GitHub Releases
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:

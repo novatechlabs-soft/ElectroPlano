@@ -184,3 +184,169 @@ test("Invalid fields, ghost keys, future timestamps, and immutable mutations are
   await assertFails(bpRef.update({ createdAt: new Date(Date.now() - 100), updatedAt: new Date(Date.now() - 100) }));
   await assertFails(bpRef.update({ userId: BOB_UID, updatedAt: new Date(Date.now() - 100) }));
 });
+
+// --- Electrical panel designer security and persistence tests ---
+function panelPayload(userId, overrides = {}) {
+  const ts = new Date(Date.now() - 5000);
+  return {
+    userId,
+    name: "Arranque motor trifásico",
+    description: "Tablero de prueba",
+    kind: "MOTOR_THREE_PHASE",
+    linkedBlueprintId: "",
+    enclosureWidthMm: 600,
+    enclosureHeightMm: 800,
+    enclosureDepthMm: 250,
+    viewMode: "CAD",
+    componentCount: 0,
+    connectionCount: 0,
+    schemaVersion: 1,
+    createdAt: ts,
+    updatedAt: ts,
+    ...overrides,
+  };
+}
+
+function panelComponentPayload(userId, overrides = {}) {
+  const ts = new Date(Date.now() - 5000);
+  return {
+    userId,
+    catalogId: "contactor-3p",
+    category: "CONTACTOR",
+    name: "Contactor principal",
+    manufacturer: "Genérico",
+    model: "3P-18A",
+    asset3d: "models/contactor.glb",
+    xMm: 100,
+    yMm: 120,
+    zMm: 0,
+    rotationXDeg: 0,
+    rotationYDeg: 0,
+    rotationZDeg: 0,
+    widthMm: 45,
+    heightMm: 80,
+    depthMm: 70,
+    terminalIds: ["1L1", "3L2", "5L3", "2T1", "4T2", "6T3"],
+    createdAt: ts,
+    updatedAt: ts,
+    ...overrides,
+  };
+}
+
+function panelConnectionPayload(userId, overrides = {}) {
+  const ts = new Date(Date.now() - 5000);
+  return {
+    userId,
+    fromComponentId: "component_1",
+    fromTerminalId: "1L1",
+    toComponentId: "component_2",
+    toTerminalId: "2T1",
+    circuitKind: "POWER",
+    conductorColor: "#D97706",
+    conductorSectionMm2: 2.5,
+    routePoints: [{ x: 10, y: 20, z: 0 }, { x: 30, y: 40, z: 0 }],
+    createdAt: ts,
+    updatedAt: ts,
+    ...overrides,
+  };
+}
+
+test("Unauthenticated users cannot list, read, or create electrical panels", async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  const panels = db.collection("users").doc(ALICE_UID).collection("panels");
+  await assertFails(panels.get());
+  await assertFails(panels.doc("panel_1").get());
+  await assertFails(panels.doc("panel_1").set(panelPayload(ALICE_UID)));
+});
+
+test("Panel owner can create, list, update, and persist panel components and connections", async () => {
+  const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const panelRef = db.collection("users").doc(ALICE_UID).collection("panels").doc("panel_1");
+
+  await assertSucceeds(panelRef.set(panelPayload(ALICE_UID)));
+  await assertSucceeds(db.collection("users").doc(ALICE_UID).collection("panels").get());
+
+  const component1 = panelRef.collection("components").doc("component_1");
+  const component2 = panelRef.collection("components").doc("component_2");
+  await assertSucceeds(component1.set(panelComponentPayload(ALICE_UID)));
+  await assertSucceeds(component2.set(panelComponentPayload(ALICE_UID, {
+    catalogId: "motor-3p",
+    category: "MOTOR",
+    name: "Motor trifásico",
+  })));
+  await assertSucceeds(panelRef.collection("components").get());
+
+  const connectionRef = panelRef.collection("connections").doc("connection_1");
+  await assertSucceeds(connectionRef.set(panelConnectionPayload(ALICE_UID)));
+  await assertSucceeds(panelRef.collection("connections").get());
+
+  await assertSucceeds(panelRef.update({
+    componentCount: 2,
+    connectionCount: 1,
+    viewMode: "REALISTIC",
+    updatedAt: new Date(Date.now() - 1000),
+  }));
+
+  const persistedPanel = await panelRef.get();
+  const persistedComponents = await panelRef.collection("components").get();
+  const persistedConnections = await panelRef.collection("connections").get();
+  if (!persistedPanel.exists || persistedComponents.size !== 2 || persistedConnections.size !== 1) {
+    throw new Error("Panel data did not persist as expected.");
+  }
+  await assertSucceeds(connectionRef.delete());
+  await assertSucceeds(component1.delete());
+  await assertSucceeds(component2.delete());
+  await assertSucceeds(panelRef.delete());
+});
+
+test("Electrical panels and their subcollections are isolated between users", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const bobPanel = ctx.firestore().collection("users").doc(BOB_UID)
+      .collection("panels").doc("bob_panel");
+    await bobPanel.set(panelPayload(BOB_UID));
+    await bobPanel.collection("components").doc("bob_component")
+      .set(panelComponentPayload(BOB_UID));
+  });
+
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobPanel = aliceDb.collection("users").doc(BOB_UID)
+    .collection("panels").doc("bob_panel");
+  await assertFails(bobPanel.get());
+  await assertFails(bobPanel.collection("components").get());
+  await assertFails(bobPanel.update({
+    name: "Panel intervenido",
+    updatedAt: new Date(Date.now() - 1000),
+  }));
+  await assertFails(bobPanel.delete());
+});
+
+test("Invalid panel dimensions, ownership changes, unknown fields, and malformed wiring are rejected", async () => {
+  const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const panels = db.collection("users").doc(ALICE_UID).collection("panels");
+  await assertFails(panels.doc("bad_dimensions").set(
+    panelPayload(ALICE_UID, { enclosureWidthMm: 20 })
+  ));
+  await assertFails(panels.doc("bad_kind").set(
+    panelPayload(ALICE_UID, { kind: "UNSUPPORTED_STARTER" })
+  ));
+  await assertFails(panels.doc("ghost_field").set(
+    panelPayload(ALICE_UID, { isAdmin: true })
+  ));
+
+  const panelRef = panels.doc("panel_valid");
+  await assertSucceeds(panelRef.set(panelPayload(ALICE_UID)));
+  await assertFails(panelRef.update({
+    userId: BOB_UID,
+    updatedAt: new Date(Date.now() - 1000),
+  }));
+
+  await assertFails(panelRef.collection("components").doc("bad_component").set(
+    panelComponentPayload(ALICE_UID, { widthMm: 0 })
+  ));
+  await assertFails(panelRef.collection("connections").doc("bad_connection").set(
+    panelConnectionPayload(ALICE_UID, { conductorColor: "orange" })
+  ));
+  await assertFails(panelRef.collection("connections").doc("bad_section").set(
+    panelConnectionPayload(ALICE_UID, { conductorSectionMm2: 0 })
+  ));
+});
