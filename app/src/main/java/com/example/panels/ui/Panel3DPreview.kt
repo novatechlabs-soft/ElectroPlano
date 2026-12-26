@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.example.panels.model.ElectricalPanel
 import com.example.panels.model.PanelComponent
 import io.github.sceneview.SceneView
@@ -30,14 +31,14 @@ fun Panel3DPreview(
 
     val materials = remember(materialLoader) {
         listOf(
-            materialLoader.createColorInstance(Color(0xFF465568)), // CAD enclosure
-            materialLoader.createColorInstance(Color(0xFFDCE5EE)), // CAD backplate
-            materialLoader.createColorInstance(Color(0xFF3275B8)), // CAD devices
-            materialLoader.createColorInstance(Color(0xFF77818A), 0.72, 0.28), // realistic enclosure
-            materialLoader.createColorInstance(Color(0xFFB6B2A8), 0.18, 0.62), // realistic backplate
-            materialLoader.createColorInstance(Color(0xFF252B31), 0.25, 0.48), // realistic protection
-            materialLoader.createColorInstance(Color(0xFF315D86), 0.18, 0.52), // realistic control
-            materialLoader.createColorInstance(Color(0xFFB1B7BB), 0.58, 0.34) // realistic distribution
+            materialLoader.createColorInstance(Color(0xFF465568).toArgb()), // CAD enclosure
+            materialLoader.createColorInstance(Color(0xFFDCE5EE).toArgb()), // CAD backplate
+            materialLoader.createColorInstance(Color(0xFF3275B8).toArgb()), // CAD devices
+            materialLoader.createColorInstance(Color(0xFF77818A).toArgb(), 0.72f, 0.28f), // realistic enclosure
+            materialLoader.createColorInstance(Color(0xFFB6B2A8).toArgb(), 0.18f, 0.62f), // realistic backplate
+            materialLoader.createColorInstance(Color(0xFF252B31).toArgb(), 0.25f, 0.48f), // realistic protection
+            materialLoader.createColorInstance(Color(0xFF315D86).toArgb(), 0.18f, 0.52f), // realistic control
+            materialLoader.createColorInstance(Color(0xFFB1B7BB).toArgb(), 0.58f, 0.34f) // realistic distribution
         )
     }
 
@@ -103,7 +104,7 @@ fun Panel3DPreview(
             val componentDepth = (component.depthMm / 1000.0).toFloat().coerceIn(0.008f, depth * 0.8f)
             val x = (-width / 2.0 + component.xMm / 1000.0 + componentWidth / 2.0).toFloat()
             val y = (height / 2.0 - component.yMm / 1000.0 - componentHeight / 2.0).toFloat()
-            val z = (depth / 2f - componentDepth / 2f - 0.018f).toFloat()
+            val z = depth / 2f - componentDepth / 2f - 0.018f
             val deviceMaterial = when {
                 cad -> defaultDeviceMaterial
                 component.category.contains("CONTROL", ignoreCase = true) -> materials[6]
