@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -69,6 +70,7 @@ fun PanelEditorScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showCatalog by remember { mutableStateOf(false) }
+    var editingComponent by remember { mutableStateOf<PanelComponent?>(null) }
     var savingEnclosure by remember { mutableStateOf(false) }
 
     LaunchedEffect(panelId, repository) {
@@ -255,7 +257,7 @@ fun PanelEditorScreen(
                             Column(Modifier.padding(14.dp)) {
                                 Text("Distribución frontal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "Vista técnica 2D de ubicación. El visor 3D interactivo se integrará en la siguiente etapa.",
+                                    "Vista frontal sincronizada con las posiciones guardadas y el visor 3D.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -301,6 +303,10 @@ fun PanelEditorScreen(
                                         "Bornes: ${component.terminalIds.joinToString()}",
                                         style = MaterialTheme.typography.bodySmall
                                     )
+                                    TextButton(onClick = { editingComponent = component }) {
+                                        Icon(Icons.Filled.Edit, contentDescription = null)
+                                        Text("Editar posición y giro")
+                                    }
                                 }
                                 IconButton(onClick = {
                                     scope.launch {
@@ -319,6 +325,112 @@ fun PanelEditorScreen(
                 }
             }
         }
+    }
+
+    editingComponent?.let { component ->
+        var xText by remember(component.id) { mutableStateOf(component.xMm.toString()) }
+        var yText by remember(component.id) { mutableStateOf(component.yMm.toString()) }
+        var zText by remember(component.id) { mutableStateOf(component.zMm.toString()) }
+        var rxText by remember(component.id) { mutableStateOf(component.rotationXDeg.toString()) }
+        var ryText by remember(component.id) { mutableStateOf(component.rotationYDeg.toString()) }
+        var rzText by remember(component.id) { mutableStateOf(component.rotationZDeg.toString()) }
+        var saving by remember(component.id) { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { if (!saving) editingComponent = null },
+            title = { Text("Ubicación y orientación") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(component.name, style = MaterialTheme.typography.titleSmall)
+                    Text("Posición en milímetros", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = xText, onValueChange = { xText = it.take(12) },
+                            label = { Text("X") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = yText, onValueChange = { yText = it.take(12) },
+                            label = { Text("Y") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = zText, onValueChange = { zText = it.take(12) },
+                            label = { Text("Z") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                    }
+                    Text("Rotación en grados", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = rxText, onValueChange = { rxText = it.take(12) },
+                            label = { Text("X°") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = ryText, onValueChange = { ryText = it.take(12) },
+                            label = { Text("Y°") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = rzText, onValueChange = { rzText = it.take(12) },
+                            label = { Text("Z°") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                    }
+                    Text(
+                        "La posición X/Y se mide desde la esquina superior izquierda de la placa. Z representa la profundidad.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !saving,
+                    onClick = {
+                        val x = xText.toDoubleOrNull()
+                        val y = yText.toDoubleOrNull()
+                        val z = zText.toDoubleOrNull()
+                        val rx = rxText.toDoubleOrNull()
+                        val ry = ryText.toDoubleOrNull()
+                        val rz = rzText.toDoubleOrNull()
+                        val current = panel
+                        val valid = x != null && y != null && z != null &&
+                            rx != null && ry != null && rz != null &&
+                            x.isFinite() && y.isFinite() && z.isFinite() &&
+                            rx.isFinite() && ry.isFinite() && rz.isFinite() &&
+                            x >= 0.0 && y >= 0.0 && z >= 0.0 &&
+                            current != null &&
+                            x + component.widthMm <= current.enclosureWidthMm &&
+                            y + component.heightMm <= current.enclosureHeightMm &&
+                            z + component.depthMm <= current.enclosureDepthMm
+                        if (!valid) {
+                            scope.launch {
+                                snackbar.showSnackbar("Revisa los valores: el componente debe quedar dentro del gabinete.")
+                            }
+                        } else {
+                            saving = true
+                            val updated = component.copy(
+                                xMm = x!!, yMm = y!!, zMm = z!!,
+                                rotationXDeg = rx!!, rotationYDeg = ry!!, rotationZDeg = rz!!
+                            )
+                            scope.launch {
+                                repository.saveComponent(panelId, updated).fold(
+                                    onSuccess = {
+                                        editingComponent = null
+                                        snackbar.showSnackbar("Posición y orientación guardadas.")
+                                    },
+                                    onFailure = {
+                                        snackbar.showSnackbar(it.localizedMessage ?: "No se pudieron guardar los cambios.")
+                                    }
+                                )
+                                saving = false
+                            }
+                        }
+                    }
+                ) { Text(if (saving) "Guardando…" else "Guardar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !saving, onClick = { editingComponent = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     if (showCatalog) {
