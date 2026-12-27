@@ -54,6 +54,7 @@ import com.example.panels.data.PanelRepository
 import com.example.panels.model.ElectricalPanel
 import com.example.panels.model.PanelCatalog
 import com.example.panels.model.PanelComponent
+import com.example.panels.model.PanelConnection
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -69,6 +70,7 @@ fun PanelEditorScreen(
     val snackbar = remember { SnackbarHostState() }
     var panel by remember { mutableStateOf<ElectricalPanel?>(null) }
     var components by remember { mutableStateOf<List<PanelComponent>>(emptyList()) }
+    var connections by remember { mutableStateOf<List<PanelConnection>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var showCatalog by remember { mutableStateOf(false) }
@@ -93,6 +95,14 @@ fun PanelEditorScreen(
                 loading = false
             }
             .collect { components = it }
+    }
+
+    LaunchedEffect(panelId, repository) {
+        repository.observeConnections(panelId)
+            .catch {
+                error = it.localizedMessage ?: "No se pudieron cargar las conexiones."
+            }
+            .collect { connections = it }
     }
 
     var widthText by remember(panel?.enclosureWidthMm) {
@@ -245,6 +255,7 @@ fun PanelEditorScreen(
                                 Panel3DPreview(
                                     panel = currentPanel,
                                     components = components,
+                                    connections = connections,
                                     viewMode = currentPanel.viewMode,
                                     modifier = Modifier.fillMaxWidth().height(320.dp)
                                 )
