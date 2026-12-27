@@ -210,12 +210,26 @@ class PanelRepository(
         val userId = uid()
         val componentRef = components(userId, panelId).document(componentId)
         val panelRef = panels(userId).document(panelId)
+        require(componentRef.get().await().exists()) { "El componente ya no existe." }
+
+        // Remove every connection that references this component so the panel
+        // cannot retain dangling terminal links after a device is deleted.
+        val connectionCollection = connections(userId, panelId)
+        val outgoing = connectionCollection.whereEqualTo("fromComponentId", componentId).get().await()
+        val incoming = connectionCollection.whereEqualTo("toComponentId", componentId).get().await()
+        val relatedConnections = (outgoing.documents + incoming.documents).distinctBy { it.id }
+        require(relatedConnections.size <= 498) {
+            "El componente tiene demasiadas conexiones para eliminarlo en una sola operación."
+        }
+
         val batch = db.batch()
+        relatedConnections.forEach { batch.delete(it.reference) }
         batch.delete(componentRef)
         batch.update(
             panelRef,
             mapOf(
                 "componentCount" to FieldValue.increment(-1),
+                "connectionCount" to FieldValue.increment(-relatedConnections.size),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
         )
