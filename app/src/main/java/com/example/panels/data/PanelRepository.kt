@@ -205,6 +205,25 @@ class PanelRepository(
         ).await()
     }
 
+    suspend fun deleteConnection(panelId: String, connectionId: String): Result<Unit> = runCatching {
+        require(panelId.isNotBlank() && connectionId.isNotBlank())
+        val userId = uid()
+        val connectionRef = connections(userId, panelId).document(connectionId)
+        val panelRef = panels(userId).document(panelId)
+        require(connectionRef.get().await().exists()) { "La conexión ya no existe." }
+
+        db.batch().apply {
+            delete(connectionRef)
+            update(
+                panelRef,
+                mapOf(
+                    "connectionCount" to FieldValue.increment(-1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+        }.commit().await()
+    }
+
     suspend fun deleteComponent(panelId: String, componentId: String): Result<Unit> = runCatching {
         require(panelId.isNotBlank() && componentId.isNotBlank())
         val userId = uid()
