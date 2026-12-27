@@ -43,7 +43,9 @@ fun Panel3DPreview(
             materialLoader.createColorInstance(Color(0xFFB6B2A8).toArgb(), 0.18f, 0.62f), // realistic backplate
             materialLoader.createColorInstance(Color(0xFF252B31).toArgb(), 0.25f, 0.48f), // realistic protection
             materialLoader.createColorInstance(Color(0xFF315D86).toArgb(), 0.18f, 0.52f), // realistic control
-            materialLoader.createColorInstance(Color(0xFFB1B7BB).toArgb(), 0.58f, 0.34f) // realistic distribution
+            materialLoader.createColorInstance(Color(0xFFB1B7BB).toArgb(), 0.58f, 0.34f), // realistic distribution
+            materialLoader.createColorInstance(Color(0xFFBFC7CE).toArgb(), 0.45f, 0.42f), // terminal hardware
+            materialLoader.createColorInstance(Color(0xFF111827).toArgb(), 0.12f, 0.62f) // device details
         )
     }
 
@@ -168,6 +170,77 @@ fun Panel3DPreview(
                 ),
                 materialInstance = deviceMaterial
             )
+
+            // Indicative front details: these are visual envelopes, not manufacturer CAD geometry.
+            val frontZ = z + componentDepth / 2f + 0.0025f
+            val detailMaterial = if (cad) materials[2] else materials[9]
+            val terminalMaterial = materials[8]
+            val normalizedId = component.catalogId.lowercase()
+            when {
+                normalizedId.contains("a9f44310") || normalizedId.contains("mcb") -> {
+                    val poleCount = if (component.widthMm >= 35.0) 3 else 1
+                    val poleWidth = componentWidth / (poleCount * 1.65f)
+                    repeat(poleCount) { pole ->
+                        val poleX = x - componentWidth / 2f + componentWidth * (pole + 0.5f) / poleCount
+                        CubeNode(
+                            size = Size(x = poleWidth, y = componentHeight * 0.72f, z = 0.009f),
+                            position = Position(x = poleX, y = y, z = frontZ),
+                            materialInstance = detailMaterial
+                        )
+                        CubeNode(
+                            size = Size(x = poleWidth * 0.55f, y = componentHeight * 0.12f, z = 0.012f),
+                            position = Position(x = poleX, y = y + componentHeight * 0.12f, z = frontZ + 0.006f),
+                            materialInstance = terminalMaterial
+                        )
+                    }
+                }
+                normalizedId.contains("gv2me14") || component.name.contains("guardamotor", true) -> {
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.58f, y = componentHeight * 0.28f, z = 0.012f),
+                        position = Position(x = x, y = y + componentHeight * 0.18f, z = frontZ + 0.006f),
+                        materialInstance = detailMaterial
+                    )
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.22f, y = componentHeight * 0.16f, z = 0.018f),
+                        position = Position(x = x, y = y - componentHeight * 0.2f, z = frontZ + 0.012f),
+                        materialInstance = terminalMaterial
+                    )
+                }
+                normalizedId.contains("lc1d09b7") || component.name.contains("contactor", true) -> {
+                    repeat(3) { pole ->
+                        val poleX = x - componentWidth * 0.32f + pole * componentWidth * 0.32f
+                        CubeNode(
+                            size = Size(x = componentWidth * 0.2f, y = componentHeight * 0.2f, z = 0.012f),
+                            position = Position(x = poleX, y = y + componentHeight * 0.28f, z = frontZ + 0.006f),
+                            materialInstance = terminalMaterial
+                        )
+                    }
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.62f, y = componentHeight * 0.32f, z = 0.014f),
+                        position = Position(x = x, y = y - componentHeight * 0.12f, z = frontZ + 0.008f),
+                        materialInstance = detailMaterial
+                    )
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.24f, y = componentHeight * 0.1f, z = 0.012f),
+                        position = Position(x = x, y = y - componentHeight * 0.34f, z = frontZ + 0.006f),
+                        materialInstance = terminalMaterial
+                    )
+                }
+                component.category.contains("CONTROL", ignoreCase = true) -> {
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.56f, y = componentHeight * 0.42f, z = 0.01f),
+                        position = Position(x = x, y = y, z = frontZ + 0.005f),
+                        materialInstance = detailMaterial
+                    )
+                }
+                else -> {
+                    CubeNode(
+                        size = Size(x = componentWidth * 0.72f, y = componentHeight * 0.12f, z = 0.01f),
+                        position = Position(x = x, y = y + componentHeight * 0.28f, z = frontZ + 0.005f),
+                        materialInstance = terminalMaterial
+                    )
+                }
+            }
         }
     }
 }
