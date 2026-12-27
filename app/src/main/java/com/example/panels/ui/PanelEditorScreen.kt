@@ -1,6 +1,7 @@
 package com.example.panels.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.panels.data.PanelRepository
@@ -262,7 +264,7 @@ fun PanelEditorScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                CabinetFrontPreview(currentPanel, components, Modifier.fillMaxWidth().height(260.dp))
+                                CabinetFrontPreview(\n                                    currentPanel, components,\n                                    onMoveComponent = { moved ->\n                                        scope.launch {\n                                            repository.saveComponent(panelId, moved).fold(\n                                                onSuccess = { snackbar.showSnackbar("${moved.name}: nueva posición guardada.") },\n                                                onFailure = { snackbar.showSnackbar(it.localizedMessage ?: "No se pudo mover el componente.") }\n                                            )\n                                        }\n                                    },\n                                    modifier = Modifier.fillMaxWidth().height(260.dp)\n                                )
                             }
                         }
                     }
@@ -481,22 +483,73 @@ fun PanelEditorScreen(
     }
 }
 
+private data class ComponentDragState(
+    val component: PanelComponent,
+    val xMm: Double,
+    val yMm: Double
+)
+
 @Composable
 private fun CabinetFrontPreview(
     panel: ElectricalPanel,
     components: List<PanelComponent>,
+    onMoveComponent: (PanelComponent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var activeDrag by remember(panel.id) { mutableStateOf<ComponentDragState?>(null) }
+
     Canvas(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
             .padding(12.dp)
+            .pointerInput(panel.id, components) {
+                fun scaleForCanvas(): Float = min(
+                    size.width / panel.enclosureWidthMm.toFloat(),
+                    size.height / panel.enclosureHeightMm.toFloat()
+                ).coerceAtLeast(0.001f)
+
+                detectDragGestures(
+                    onDragStart = { touch ->
+                        val scale = scaleForCanvas()
+                        val left = (size.width - panel.enclosureWidthMm.toFloat() * scale) / 2f
+                        val top = (size.height - panel.enclosureHeightMm.toFloat() * scale) / 2f
+                        activeDrag = components.asReversed().firstNotNullOfOrNull { component ->
+                            val x = left + component.xMm.toFloat() * scale
+                            val y = top + component.yMm.toFloat() * scale
+                            val w = component.widthMm.toFloat() * scale
+                            val h = component.heightMm.toFloat() * scale
+                            if (touch.x in x..(x + w) && touch.y in y..(y + h)) {
+                                ComponentDragState(component, component.xMm, component.yMm)
+                            } else null
+                        }
+                    },
+                    onDragEnd = {
+                        activeDrag?.let { drag ->
+                            val x = drag.xMm.coerceIn(0.0, panel.enclosureWidthMm)
+                            val y = drag.yMm.coerceIn(0.0, panel.enclosureHeightMm)
+                            if (x + drag.component.widthMm <= panel.enclosureWidthMm &&
+                                y + drag.component.heightMm <= panel.enclosureHeightMm &&
+                                (x != drag.component.xMm || y != drag.component.yMm)
+                            ) onMoveComponent(drag.component.copy(xMm = x, yMm = y))
+                        }
+                        activeDrag = null
+                    },
+                    onDragCancel = { activeDrag = null }
+                ) { change, dragAmount ->
+                    change.consume()
+                    activeDrag?.let { drag ->
+                        val scale = scaleForCanvas()
+                        activeDrag = drag.copy(
+                            xMm = (drag.xMm + dragAmount.x / scale).coerceIn(0.0, panel.enclosureWidthMm),
+                            yMm = (drag.yMm + dragAmount.y / scale).coerceIn(0.0, panel.enclosureHeightMm)
+                        )
+                    }
+                }
+            }
     ) {
-        val usableWidth = size.width
-        val usableHeight = size.height
         val scale = min(
-            usableWidth / panel.enclosureWidthMm.toFloat(),
-            usableHeight / panel.enclosureHeightMm.toFloat()
+            size.width / panel.enclosureWidthMm.toFloat(),
+            size.height / panel.enclosureHeightMm.toFloat()
         )
         val cabinetWidth = panel.enclosureWidthMm.toFloat() * scale
         val cabinetHeight = panel.enclosureHeightMm.toFloat() * scale
@@ -514,8 +567,11 @@ private fun CabinetFrontPreview(
             size = Size((cabinetWidth - 10f).coerceAtLeast(0f), (cabinetHeight - 10f).coerceAtLeast(0f))
         )
         components.forEachIndexed { index, component ->
-            val x = left + component.xMm.toFloat() * scale
-            val y = top + component.yMm.toFloat() * scale
+            val drag = activeDrag?.takeIf { it.component.id == component.id }
+            val xMm = drag?.xMm ?: component.xMm
+            val yMm = drag?.yMm ?: component.yMm
+            val x = left + xMm.toFloat() * scale
+            val y = top + yMm.toFloat() * scale
             val w = (component.widthMm.toFloat() * scale).coerceAtLeast(5f)
             val h = (component.heightMm.toFloat() * scale).coerceAtLeast(8f)
             val palette = listOf(
@@ -528,10 +584,10 @@ private fun CabinetFrontPreview(
                 size = Size(w.coerceAtMost(cabinetWidth), h.coerceAtMost(cabinetHeight))
             )
             drawRect(
-                color = Color.White,
+                color = if (drag != null) Color(0xFFFFD54F) else Color.White,
                 topLeft = Offset(x, y),
                 size = Size(w.coerceAtMost(cabinetWidth), h.coerceAtMost(cabinetHeight)),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f)
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = if (drag != null) 3f else 1.5f)
             )
         }
     }
