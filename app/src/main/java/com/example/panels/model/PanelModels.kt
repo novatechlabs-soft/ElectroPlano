@@ -59,6 +59,8 @@ data class PanelComponent(
     val manufacturer: String = "",
     val model: String = "",
     val asset3d: String = "",
+    val datasheetUrl: String = "",
+    val dataVerified: Boolean = false,
     val xMm: Double = 0.0,
     val yMm: Double = 0.0,
     val zMm: Double = 0.0,
