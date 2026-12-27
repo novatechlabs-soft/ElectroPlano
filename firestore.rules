@@ -96,7 +96,9 @@ service cloud.firestore {
         data.model is string && data.model.size() <= 80 &&
         data.asset3d is string && data.asset3d.size() <= 300 &&
         data.datasheetUrl is string && data.datasheetUrl.size() <= 500 &&
-        (data.datasheetUrl == '' || data.datasheetUrl.matches('^https://(www\\.)?se\\.com/.*        data.xMm is number && data.xMm >= 0 && data.xMm <= 3000 &&
+        (data.datasheetUrl == '' || data.datasheetUrl.matches('^https://(www\\.)?se\\.com/.*')) &&
+        data.dataVerified is bool &&
+        data.xMm is number && data.xMm >= 0 && data.xMm <= 3000 &&
         data.yMm is number && data.yMm >= 0 && data.yMm <= 3000 &&
         data.zMm is number && data.zMm >= 0 && data.zMm <= 1500 &&
         data.rotationXDeg is number && data.rotationXDeg >= -3600 && data.rotationXDeg <= 3600 &&
