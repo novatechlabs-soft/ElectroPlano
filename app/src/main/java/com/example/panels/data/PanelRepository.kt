@@ -170,7 +170,7 @@ class PanelRepository(
         val panelUpdate = mutableMapOf<String, Any>(
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        if (isNew) panelUpdate["connectionCount"] = FieldValue.increment(1)
+        if (isNew) panelUpdate["connectionCount"] = FieldValue.increment(1L)
         batch.update(panelRef, panelUpdate)
         batch.commit().await()
         ref.id
