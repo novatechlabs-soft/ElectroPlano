@@ -322,10 +322,32 @@ fun PanelEditorScreen(
                                 connections.forEach { connection ->
                                     val fromName = components.firstOrNull { it.id == connection.fromComponentId }?.name ?: "Equipo"
                                     val toName = components.firstOrNull { it.id == connection.toComponentId }?.name ?: "Equipo"
-                                    Text(
-                                        "${connection.fromTerminalId} · $fromName  →  ${connection.toTerminalId} · $toName",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                "${connection.fromTerminalId} · $fromName  →  ${connection.toTerminalId} · $toName",
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                            Text(
+                                                "${connection.circuitKind} · ${connection.conductorSectionMm2} mm²",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        IconButton(onClick = {
+                                            scope.launch {
+                                                repository.deleteConnection(panelId, connection.id).fold(
+                                                    onSuccess = { snackbar.showSnackbar("Conexión eliminada.") },
+                                                    onFailure = { snackbar.showSnackbar(it.localizedMessage ?: "No se pudo eliminar la conexión.") }
+                                                )
+                                            }
+                                        }) {
+                                            Icon(Icons.Filled.Delete, contentDescription = "Eliminar conexión")
+                                        }
+                                    }
                                 }
                                 Button(
                                     onClick = {
