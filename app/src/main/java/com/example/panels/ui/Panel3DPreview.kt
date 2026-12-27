@@ -11,6 +11,7 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 
 /**
@@ -114,6 +115,11 @@ fun Panel3DPreview(
             CubeNode(
                 size = Size(x = componentWidth, y = componentHeight, z = componentDepth),
                 position = Position(x = x, y = y, z = z),
+                rotation = Rotation(
+                    x = component.rotationXDeg.toFloat(),
+                    y = component.rotationYDeg.toFloat(),
+                    z = component.rotationZDeg.toFloat()
+                ),
                 materialInstance = deviceMaterial
             )
         }
