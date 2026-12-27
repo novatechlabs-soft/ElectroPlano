@@ -264,7 +264,19 @@ fun PanelEditorScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(Modifier.height(10.dp))
-                                CabinetFrontPreview(\n                                    currentPanel, components,\n                                    onMoveComponent = { moved ->\n                                        scope.launch {\n                                            repository.saveComponent(panelId, moved).fold(\n                                                onSuccess = { snackbar.showSnackbar("${moved.name}: nueva posición guardada.") },\n                                                onFailure = { snackbar.showSnackbar(it.localizedMessage ?: "No se pudo mover el componente.") }\n                                            )\n                                        }\n                                    },\n                                    modifier = Modifier.fillMaxWidth().height(260.dp)\n                                )
+                                CabinetFrontPreview(
+                                    currentPanel,
+                                    components,
+                                    onMoveComponent = { moved ->
+                                        scope.launch {
+                                            repository.saveComponent(panelId, moved).fold(
+                                                onSuccess = { snackbar.showSnackbar("${moved.name}: nueva posición guardada.") },
+                                                onFailure = { snackbar.showSnackbar(it.localizedMessage ?: "No se pudo mover el componente.") }
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().height(260.dp)
+                                )
                             }
                         }
                     }
