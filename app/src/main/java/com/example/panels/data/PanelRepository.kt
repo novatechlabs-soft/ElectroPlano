@@ -113,6 +113,10 @@ class PanelRepository(
         require(component.xMm in 0.0..3000.0 && component.yMm in 0.0..3000.0 && component.zMm in 0.0..1500.0)
         require(component.widthMm in 1.0..1000.0 && component.heightMm in 1.0..2000.0 && component.depthMm in 1.0..1000.0)
         require(component.terminalIds.size <= 64 && component.terminalIds.all { it.isNotBlank() && it.length <= 64 })
+        require(component.datasheetUrl.length <= 500)
+        require(component.datasheetUrl.isBlank() ||
+            component.datasheetUrl.startsWith("https://www.se.com/") ||
+            component.datasheetUrl.startsWith("https://se.com/"))
         val isNew = component.id.isBlank()
         val ref = if (isNew) components(userId, panelId).document()
             else components(userId, panelId).document(component.id)
@@ -259,6 +263,7 @@ class PanelRepository(
         "userId" to userId, "catalogId" to catalogId.take(80), "category" to category.take(40),
         "name" to name.trim().take(100), "manufacturer" to manufacturer.take(80),
         "model" to model.take(80), "asset3d" to asset3d.take(300),
+        "datasheetUrl" to datasheetUrl.take(500), "dataVerified" to dataVerified,
         "xMm" to xMm, "yMm" to yMm, "zMm" to zMm,
         "rotationXDeg" to rotationXDeg, "rotationYDeg" to rotationYDeg, "rotationZDeg" to rotationZDeg,
         "widthMm" to widthMm, "heightMm" to heightMm, "depthMm" to depthMm,
