@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.example.panels.model.ElectricalPanel
 import com.example.panels.model.PanelComponent
+import com.example.panels.model.PanelConnection
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -24,6 +27,7 @@ import io.github.sceneview.math.Size
 fun Panel3DPreview(
     panel: ElectricalPanel,
     components: List<PanelComponent>,
+    connections: List<PanelConnection> = emptyList(),
     viewMode: String,
     modifier: Modifier = Modifier
 ) {
@@ -99,13 +103,55 @@ fun Panel3DPreview(
             )
         }
 
+
+        // Conductors share the same geometry and electrical colors in CAD and realistic modes.
+        val componentById = components.associateBy { it.id }
+        connections.forEach { connection ->
+            val from = componentById[connection.fromComponentId]
+            val to = componentById[connection.toComponentId]
+            if (from != null && to != null) {
+                val start = terminalPoint(panel, from, connection.fromTerminalId)
+                val end = terminalPoint(panel, to, connection.toTerminalId)
+                val route = connection.routePoints.map { point ->
+                    cabinetPoint(panel, point["x"] ?: 0.0, point["y"] ?: 0.0, point["z"] ?: 0.0)
+                }
+                val points = listOf(start) + route + listOf(end)
+                val wireColor = runCatching {
+                    Color(android.graphics.Color.parseColor(connection.conductorColor))
+                }.getOrDefault(Color(0xFFD97706))
+                val wireMaterial = materialLoader.createColorInstance(wireColor.toArgb())
+                points.zipWithNext().forEach { (a, b) ->
+                    val dx = b.x - a.x
+                    val dy = b.y - a.y
+                    val dz = b.z - a.z
+                    val length = sqrt(dx * dx + dy * dy + dz * dz)
+                    if (length > 0.001f) {
+                        val yaw = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                        val pitch = -Math.toDegrees(
+                            atan2(dz.toDouble(), sqrt(dx * dx + dy * dy).toDouble())
+                        ).toFloat()
+                        CubeNode(
+                            size = Size(x = length, y = 0.0045f, z = 0.0045f),
+                            position = Position(
+                                x = (a.x + b.x) / 2f,
+                                y = (a.y + b.y) / 2f,
+                                z = (a.z + b.z) / 2f
+                            ),
+                            rotation = Rotation(y = pitch, z = yaw),
+                            materialInstance = wireMaterial
+                        )
+                    }
+                }
+            }
+        }
+
         components.forEach { component ->
             val componentWidth = (component.widthMm / 1000.0).toFloat().coerceIn(0.006f, innerWidth)
             val componentHeight = (component.heightMm / 1000.0).toFloat().coerceIn(0.012f, innerHeight)
             val componentDepth = (component.depthMm / 1000.0).toFloat().coerceIn(0.008f, depth * 0.8f)
             val x = (-width / 2.0 + component.xMm / 1000.0 + componentWidth / 2.0).toFloat()
             val y = (height / 2.0 - component.yMm / 1000.0 - componentHeight / 2.0).toFloat()
-            val z = depth / 2f - componentDepth / 2f - 0.018f
+            val z = depth / 2f - componentDepth / 2f - 0.018f - (component.zMm / 1000.0).toFloat()
             val deviceMaterial = when {
                 cad -> defaultDeviceMaterial
                 component.category.contains("CONTROL", ignoreCase = true) -> materials[6]
@@ -124,4 +170,48 @@ fun Panel3DPreview(
             )
         }
     }
+}
+
+
+private data class PanelPoint3D(val x: Float, val y: Float, val z: Float)
+
+private fun cabinetPoint(
+    panel: ElectricalPanel,
+    xMm: Double,
+    yMm: Double,
+    zMm: Double
+): PanelPoint3D = PanelPoint3D(
+    x = (-panel.enclosureWidthMm / 2000.0 + xMm / 1000.0).toFloat(),
+    y = (panel.enclosureHeightMm / 2000.0 - yMm / 1000.0).toFloat(),
+    z = (panel.enclosureDepthMm / 2000.0 - zMm / 1000.0 - 0.018).toFloat()
+)
+
+/** Terminal placement for the starter catalog, anchored to each device envelope. */
+private fun terminalPoint(
+    panel: ElectricalPanel,
+    component: PanelComponent,
+    terminalId: String
+): PanelPoint3D {
+    val terminals = component.terminalIds
+    val index = terminals.indexOf(terminalId).coerceAtLeast(0)
+    val upper = setOf("1", "1L1", "3L2", "5L3", "L", "N", "PE")
+    val lower = setOf("2", "2T1", "4T2", "6T3", "+", "-", "13", "11", "15")
+    val leftSide = setOf("A1", "95", "97", "16", "18")
+    val rightSide = setOf("A2", "96", "98", "14", "12")
+    val normalized = when {
+        terminalId in upper -> Pair((index % 3 + 1) / 4.0, 0.0)
+        terminalId in lower -> Pair((index % 3 + 1) / 4.0, 1.0)
+        terminalId in leftSide -> Pair(0.0, 0.35 + (index % 2) * 0.3)
+        terminalId in rightSide -> Pair(1.0, 0.35 + (index % 2) * 0.3)
+        else -> {
+            val fraction = (index + 1.0) / (terminals.size + 1.0)
+            if (index % 2 == 0) Pair(fraction, 0.0) else Pair(fraction, 1.0)
+        }
+    }
+    return cabinetPoint(
+        panel,
+        component.xMm + component.widthMm * normalized.first,
+        component.yMm + component.heightMm * normalized.second,
+        component.zMm
+    )
 }
