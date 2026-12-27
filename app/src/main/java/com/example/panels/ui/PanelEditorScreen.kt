@@ -24,6 +24,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -76,6 +78,17 @@ fun PanelEditorScreen(
     var showCatalog by remember { mutableStateOf(false) }
     var editingComponent by remember { mutableStateOf<PanelComponent?>(null) }
     var savingEnclosure by remember { mutableStateOf(false) }
+    var showConnectionDialog by remember { mutableStateOf(false) }
+    var fromComponentId by remember { mutableStateOf("") }
+    var toComponentId by remember { mutableStateOf("") }
+    var fromTerminalId by remember { mutableStateOf("") }
+    var toTerminalId by remember { mutableStateOf("") }
+    var fromMenuExpanded by remember { mutableStateOf(false) }
+    var toMenuExpanded by remember { mutableStateOf(false) }
+    var fromTerminalExpanded by remember { mutableStateOf(false) }
+    var toTerminalExpanded by remember { mutableStateOf(false) }
+    var connectionKind by remember { mutableStateOf("CONTROL") }
+    var conductorSection by remember { mutableStateOf("1.5") }
 
     LaunchedEffect(panelId, repository) {
         repository.observePanel(panelId)
@@ -292,6 +305,46 @@ fun PanelEditorScreen(
                         }
                     }
                     item {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Conexiones eléctricas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("${connections.size}", color = MaterialTheme.colorScheme.primary)
+                                }
+                                Text(
+                                    "Los conductores guardados se representan en el visor 3D y se conservan al cambiar entre CAD y realista.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                connections.forEach { connection ->
+                                    val fromName = components.firstOrNull { it.id == connection.fromComponentId }?.name ?: "Equipo"
+                                    val toName = components.firstOrNull { it.id == connection.toComponentId }?.name ?: "Equipo"
+                                    Text(
+                                        "${connection.fromTerminalId} · $fromName  →  ${connection.toTerminalId} · $toName",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        if (components.size < 2) {
+                                            scope.launch { snackbar.showSnackbar("Agrega al menos dos componentes para conectarlos.") }
+                                        } else {
+                                            fromComponentId = components.first().id
+                                            toComponentId = components.getOrNull(1)?.id.orEmpty()
+                                            fromTerminalId = components.first().terminalIds.firstOrNull().orEmpty()
+                                            toTerminalId = components.getOrNull(1)?.terminalIds?.firstOrNull().orEmpty()
+                                            showConnectionDialog = true
+                                        }
+                                    },
+                                    enabled = components.size >= 2
+                                ) { Text("Nueva conexión") }
+                            }
+                        }
+                    }
+                    item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -454,6 +507,139 @@ fun PanelEditorScreen(
                 TextButton(enabled = !saving, onClick = { editingComponent = null }) {
                     Text("Cancelar")
                 }
+            }
+        )
+    }
+
+    if (showConnectionDialog) {
+        val source = components.firstOrNull { it.id == fromComponentId }
+        val target = components.firstOrNull { it.id == toComponentId }
+        AlertDialog(
+            onDismissRequest = { showConnectionDialog = false },
+            title = { Text("Nueva conexión eléctrica") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Equipo de origen", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { fromMenuExpanded = true }) {
+                            Text(source?.name ?: "Seleccionar componente")
+                        }
+                        DropdownMenu(expanded = fromMenuExpanded, onDismissRequest = { fromMenuExpanded = false }) {
+                            components.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text(item.name) },
+                                    onClick = {
+                                        fromComponentId = item.id
+                                        fromTerminalId = item.terminalIds.firstOrNull().orEmpty()
+                                        fromMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Borne de origen", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { fromTerminalExpanded = true }, enabled = source?.terminalIds?.isNotEmpty() == true) {
+                            Text(fromTerminalId.ifBlank { "Seleccionar borne" })
+                        }
+                        DropdownMenu(expanded = fromTerminalExpanded, onDismissRequest = { fromTerminalExpanded = false }) {
+                            source?.terminalIds?.forEach { terminal ->
+                                DropdownMenuItem(text = { Text(terminal) }, onClick = {
+                                    fromTerminalId = terminal
+                                    fromTerminalExpanded = false
+                                })
+                            }
+                        }
+                    }
+                    Text("Equipo de destino", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { toMenuExpanded = true }) {
+                            Text(target?.name ?: "Seleccionar componente")
+                        }
+                        DropdownMenu(expanded = toMenuExpanded, onDismissRequest = { toMenuExpanded = false }) {
+                            components.filter { it.id != fromComponentId }.forEach { item ->
+                                DropdownMenuItem(
+                                    text = { Text(item.name) },
+                                    onClick = {
+                                        toComponentId = item.id
+                                        toTerminalId = item.terminalIds.firstOrNull().orEmpty()
+                                        toMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Borne de destino", style = MaterialTheme.typography.labelMedium)
+                    androidx.compose.foundation.layout.Box {
+                        TextButton(onClick = { toTerminalExpanded = true }, enabled = target?.terminalIds?.isNotEmpty() == true) {
+                            Text(toTerminalId.ifBlank { "Seleccionar borne" })
+                        }
+                        DropdownMenu(expanded = toTerminalExpanded, onDismissRequest = { toTerminalExpanded = false }) {
+                            target?.terminalIds?.forEach { terminal ->
+                                DropdownMenuItem(text = { Text(terminal) }, onClick = {
+                                    toTerminalId = terminal
+                                    toTerminalExpanded = false
+                                })
+                            }
+                        }
+                    }
+                    Text("Tipo de circuito", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("POWER", "CONTROL", "GROUND").forEach { kind ->
+                            FilterChip(
+                                selected = connectionKind == kind,
+                                onClick = { connectionKind = kind },
+                                label = { Text(when (kind) { "POWER" -> "Potencia"; "GROUND" -> "Tierra"; else -> "Mando" }) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = conductorSection,
+                        onValueChange = { conductorSection = it.take(8) },
+                        label = { Text("Sección (mm²)") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val color = when (connectionKind) {
+                        "POWER" -> "#DC2626"
+                        "GROUND" -> "#16A34A"
+                        else -> "#D97706"
+                    }
+                    val section = conductorSection.replace(',', '.').toDoubleOrNull()
+                    if (source == null || target == null || fromTerminalId.isBlank() || toTerminalId.isBlank() ||
+                        source.id == target.id && fromTerminalId == toTerminalId || section == null ||
+                        !section.isFinite() || section <= 0.0
+                    ) {
+                        scope.launch { snackbar.showSnackbar("Revisa los equipos, bornes y sección del conductor.") }
+                    } else {
+                        scope.launch {
+                            repository.saveConnection(
+                                panelId,
+                                PanelConnection(
+                                    fromComponentId = source.id,
+                                    fromTerminalId = fromTerminalId,
+                                    toComponentId = target.id,
+                                    toTerminalId = toTerminalId,
+                                    circuitKind = connectionKind,
+                                    conductorColor = color,
+                                    conductorSectionMm2 = section
+                                )
+                            ).fold(
+                                onSuccess = {
+                                    showConnectionDialog = false
+                                    snackbar.showSnackbar("Conexión guardada y añadida al visor 3D.")
+                                },
+                                onFailure = { snackbar.showSnackbar(it.localizedMessage ?: "No se pudo guardar la conexión.") }
+                            )
+                        }
+                    }
+                }) { Text("Guardar conexión") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConnectionDialog = false }) { Text("Cancelar") }
             }
         )
     }
