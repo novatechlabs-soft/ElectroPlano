@@ -322,6 +322,39 @@ test("Electrical panels and their subcollections are isolated between users", as
   await assertFails(bobPanel.delete());
 });
 
+test("Manufacturer datasheet metadata persists and rejects untrusted URLs", async () => {
+  const db = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const panelRef = db.collection("users").doc(ALICE_UID).collection("panels").doc("panel_datasheet");
+  await assertSucceeds(panelRef.set(panelPayload(ALICE_UID)));
+
+  const verifiedRef = panelRef.collection("components").doc("schneider_breaker");
+  await assertSucceeds(verifiedRef.set(panelComponentPayload(ALICE_UID, {
+    catalogId: "schneider.acti9.a9f44310",
+    name: "Interruptor iC60N 3P 10 A curva C",
+    manufacturer: "Schneider Electric",
+    model: "A9F44310",
+    datasheetUrl: "https://www.se.com/uk/en/product/A9F44310/acti9-ic60n-3p-10a-c-miniature-circuit-breaker/",
+    dataVerified: true,
+    widthMm: 54,
+    heightMm: 85,
+    depthMm: 78.5,
+    terminalIds: ["1", "3", "5", "2", "4", "6"],
+  })));
+
+  const saved = await verifiedRef.get();
+  if (saved.data().model !== "A9F44310" || saved.data().dataVerified !== true ||
+      !saved.data().datasheetUrl.includes("se.com")) {
+    throw new Error("Manufacturer source metadata was not persisted.");
+  }
+
+  await assertFails(panelRef.collection("components").doc("untrusted_source").set(
+    panelComponentPayload(ALICE_UID, {
+      datasheetUrl: "https://example.invalid/fake-datasheet",
+      dataVerified: true,
+    })
+  ));
+});
+
 test("Invalid panel dimensions, ownership changes, unknown fields, and malformed wiring are rejected", async () => {
   const db = testEnv.authenticatedContext(ALICE_UID).firestore();
   const panels = db.collection("users").doc(ALICE_UID).collection("panels");
