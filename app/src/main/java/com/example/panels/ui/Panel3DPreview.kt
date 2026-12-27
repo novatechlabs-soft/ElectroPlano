@@ -208,10 +208,29 @@ private fun terminalPoint(
             if (index % 2 == 0) Pair(fraction, 0.0) else Pair(fraction, 1.0)
         }
     }
+    // Rotate the terminal anchor around the device center so cable endpoints
+    // follow the component when the user changes its orientation.
+    val x = (normalized.first - 0.5) * component.widthMm
+    val y = (0.5 - normalized.second) * component.heightMm
+    val z = component.depthMm / 2.0
+    val rx = Math.toRadians(component.rotationXDeg)
+    val ry = Math.toRadians(component.rotationYDeg)
+    val rz = Math.toRadians(component.rotationZDeg)
+
+    val y1 = y * kotlin.math.cos(rx) - z * kotlin.math.sin(rx)
+    val z1 = y * kotlin.math.sin(rx) + z * kotlin.math.cos(rx)
+    val x2 = x * kotlin.math.cos(ry) + z1 * kotlin.math.sin(ry)
+    val z2 = -x * kotlin.math.sin(ry) + z1 * kotlin.math.cos(ry)
+    val x3 = x2 * kotlin.math.cos(rz) - y1 * kotlin.math.sin(rz)
+    val y3 = x2 * kotlin.math.sin(rz) + y1 * kotlin.math.cos(rz)
+
+    val centerX = component.xMm + component.widthMm / 2.0
+    val centerY = component.yMm + component.heightMm / 2.0
+    val centerZ = component.zMm + component.depthMm / 2.0
     return cabinetPoint(
         panel,
-        component.xMm + component.widthMm * normalized.first,
-        component.yMm + component.heightMm * normalized.second,
-        component.zMm
+        centerX + x3,
+        centerY - y3,
+        centerZ - z2
     )
 }
