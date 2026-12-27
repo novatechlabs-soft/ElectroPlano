@@ -32,6 +32,8 @@ data class PanelCatalogItem(
         manufacturer = manufacturer,
         model = model,
         asset3d = asset3d,
+        datasheetUrl = sourceUrl,
+        dataVerified = dataVerified,
         xMm = xMm,
         yMm = yMm,
         zMm = zMm,
