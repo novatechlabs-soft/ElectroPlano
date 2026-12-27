@@ -217,6 +217,8 @@ function panelComponentPayload(userId, overrides = {}) {
     manufacturer: "Genérico",
     model: "3P-18A",
     asset3d: "models/contactor.glb",
+    datasheetUrl: "",
+    dataVerified: false,
     xMm: 100,
     yMm: 120,
     zMm: 0,
