@@ -702,6 +702,19 @@ fun PanelEditorScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (item.manufacturer.isNotBlank() || item.model.isNotBlank()) {
+                                    Text(
+                                        listOf(item.manufacturer, item.model).filter { it.isNotBlank() }.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                Text(
+                                    if (item.dataVerified) "Dimensiones contrastadas con documentación del fabricante"
+                                    else "Medidas orientativas · modelo de referencia sin validar",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (item.dataVerified) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
