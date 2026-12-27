@@ -3,8 +3,9 @@ package com.example.panels.model
 /**
  * Starter catalog for the panel editor.
  *
- * Dimensions are indicative envelopes for layout planning, not manufacturer-certified
- * dimensions. Before a real installation, replace them with the selected device's datasheet.
+ * Entries marked dataVerified use dimensions and terminal designations checked against
+ * the manufacturer's product documentation. Other entries remain indicative placeholders;
+ * they must not be treated as manufacturer-specific equipment.
  */
 data class PanelCatalogItem(
     val id: String,
@@ -16,7 +17,9 @@ data class PanelCatalogItem(
     val terminals: List<String>,
     val manufacturer: String = "",
     val model: String = "",
-    val asset3d: String = ""
+    val asset3d: String = "",
+    val sourceUrl: String = "",
+    val dataVerified: Boolean = false
 ) {
     fun createComponent(
         xMm: Double = 20.0,
@@ -110,6 +113,41 @@ object PanelCatalog {
             name = "Bornera de paso",
             widthMm = 6.0, heightMm = 45.0, depthMm = 42.0,
             terminals = listOf("1", "2")
+        ),
+        // Manufacturer-verified reference devices. Values are dimensional envelopes
+        // (width x height x depth) taken from the linked Schneider Electric product pages.
+        PanelCatalogItem(
+            id = "schneider.acti9.a9f44310",
+            category = "PROTECTION",
+            name = "Interruptor iC60N 3P 10 A curva C",
+            widthMm = 54.0, heightMm = 85.0, depthMm = 78.5,
+            terminals = listOf("1", "3", "5", "2", "4", "6"),
+            manufacturer = "Schneider Electric",
+            model = "A9F44310",
+            sourceUrl = "https://www.se.com/uk/en/product/A9F44310/acti9-ic60n-3p-10a-c-miniature-circuit-breaker/",
+            dataVerified = true
+        ),
+        PanelCatalogItem(
+            id = "schneider.tesys.gv2me14",
+            category = "PROTECTION",
+            name = "Guardamotor TeSys GV2ME14 6–10 A",
+            widthMm = 45.0, heightMm = 89.0, depthMm = 78.5,
+            terminals = listOf("1L1", "3L2", "5L3", "2T1", "4T2", "6T3"),
+            manufacturer = "Schneider Electric",
+            model = "GV2ME14",
+            sourceUrl = "https://www.se.com/uk/en/product/GV2ME14/motor-circuit-breaker-tesys-gv2-3p-610-a-thermal-magnetic-screw-clamp-terminals/",
+            dataVerified = true
+        ),
+        PanelCatalogItem(
+            id = "schneider.tesys.lc1d09b7",
+            category = "MOTOR_CONTROL",
+            name = "Contactor TeSys D 9 A bobina 24 V CA",
+            widthMm = 45.0, heightMm = 77.0, depthMm = 86.0,
+            terminals = listOf("1L1", "3L2", "5L3", "2T1", "4T2", "6T3", "A1", "A2", "13", "14", "21", "22"),
+            manufacturer = "Schneider Electric",
+            model = "LC1D09B7",
+            sourceUrl = "https://www.se.com/uk/en/product/LC1D09B7/tesys-d-contactor-3p3-no-ac3-440-v-9-a-24-v-ac-coil/",
+            dataVerified = true
         ),
         PanelCatalogItem(
             id = "distribution.power_supply",
