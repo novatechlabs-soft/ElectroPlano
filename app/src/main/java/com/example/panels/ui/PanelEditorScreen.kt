@@ -77,6 +77,7 @@ fun PanelEditorScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showCatalog by remember { mutableStateOf(false) }
     var editingComponent by remember { mutableStateOf<PanelComponent?>(null) }
+    var editingRouteConnection by remember { mutableStateOf<PanelConnection?>(null) }
     var savingEnclosure by remember { mutableStateOf(false) }
     var showConnectionDialog by remember { mutableStateOf(false) }
     var fromComponentId by remember { mutableStateOf("") }
@@ -336,6 +337,10 @@ fun PanelEditorScreen(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            TextButton(onClick = { editingRouteConnection = connection }) {
+                                                Icon(Icons.Filled.Edit, contentDescription = null)
+                                                Text(if (connection.routePoints.isEmpty()) "Trazar recorrido" else "Editar recorrido (${connection.routePoints.size} puntos)")
+                                            }
                                         }
                                         IconButton(onClick = {
                                             scope.launch {
@@ -527,6 +532,106 @@ fun PanelEditorScreen(
             },
             dismissButton = {
                 TextButton(enabled = !saving, onClick = { editingComponent = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    editingRouteConnection?.let { connection ->
+        var routePoints by remember(connection.id) { mutableStateOf(connection.routePoints) }
+        var xText by remember(connection.id) { mutableStateOf("") }
+        var yText by remember(connection.id) { mutableStateOf("") }
+        var zText by remember(connection.id) { mutableStateOf("0") }
+        var savingRoute by remember(connection.id) { mutableStateOf(false) }
+        val currentPanel = panel
+
+        AlertDialog(
+            onDismissRequest = { if (!savingRoute) editingRouteConnection = null },
+            title = { Text("Trazado del conductor") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Agrega puntos intermedios en milímetros, medidos desde la esquina superior izquierda y el fondo del gabinete.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = xText, onValueChange = { xText = it.take(12) },
+                            label = { Text("X mm") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = yText, onValueChange = { yText = it.take(12) },
+                            label = { Text("Y mm") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = zText, onValueChange = { zText = it.take(12) },
+                            label = { Text("Z mm") }, modifier = Modifier.weight(1f), singleLine = true
+                        )
+                    }
+                    Button(
+                        enabled = routePoints.size < 200 && currentPanel != null,
+                        onClick = {
+                            val x = xText.replace(',', '.').toDoubleOrNull()
+                            val y = yText.replace(',', '.').toDoubleOrNull()
+                            val z = zText.replace(',', '.').toDoubleOrNull()
+                            val valid = x != null && y != null && z != null &&
+                                x.isFinite() && y.isFinite() && z.isFinite() &&
+                                currentPanel != null &&
+                                x in 0.0..currentPanel.enclosureWidthMm &&
+                                y in 0.0..currentPanel.enclosureHeightMm &&
+                                z in 0.0..currentPanel.enclosureDepthMm
+                            if (!valid) {
+                                scope.launch { snackbar.showSnackbar("El punto debe estar dentro de las dimensiones del gabinete.") }
+                            } else {
+                                routePoints = routePoints + mapOf("x" to x!!, "y" to y!!, "z" to z!!)
+                                xText = ""
+                                yText = ""
+                                zText = "0"
+                            }
+                        }
+                    ) { Text("Agregar punto intermedio") }
+                    if (routePoints.isEmpty()) {
+                        Text("Sin puntos intermedios: el conductor irá directamente entre los bornes.")
+                    } else {
+                        Text("Puntos del recorrido (${routePoints.size})", style = MaterialTheme.typography.labelLarge)
+                        routePoints.forEachIndexed { index, point ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "${index + 1}. X ${point["x"] ?: 0.0} · Y ${point["y"] ?: 0.0} · Z ${point["z"] ?: 0.0} mm",
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                TextButton(onClick = {
+                                    routePoints = routePoints.filterIndexed { pointIndex, _ -> pointIndex != index }
+                                }) { Text("Quitar") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingRoute,
+                    onClick = {
+                        savingRoute = true
+                        scope.launch {
+                            repository.saveConnection(panelId, connection.copy(routePoints = routePoints)).fold(
+                                onSuccess = {
+                                    editingRouteConnection = null
+                                    snackbar.showSnackbar("Recorrido guardado y actualizado en el visor 3D.")
+                                },
+                                onFailure = {
+                                    snackbar.showSnackbar(it.localizedMessage ?: "No se pudo guardar el recorrido.")
+                                }
+                            )
+                            savingRoute = false
+                        }
+                    }
+                ) { Text(if (savingRoute) "Guardando…" else "Guardar recorrido") }
+            },
+            dismissButton = {
+                TextButton(enabled = !savingRoute, onClick = { editingRouteConnection = null }) {
                     Text("Cancelar")
                 }
             }
