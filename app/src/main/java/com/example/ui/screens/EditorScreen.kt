@@ -125,7 +125,7 @@ fun EditorScreen(
     var showInspector by remember { mutableStateOf(false) }
     var showRoomInspector by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
-    var is3dView by remember(blueprint?.id) { mutableStateOf(false) }
+    var is3dView by remember { mutableStateOf(false) }
     var pendingRoomBounds by remember { mutableStateOf<RectF?>(null) }
     var roomNameInput by remember { mutableStateOf("Sala") }
 
