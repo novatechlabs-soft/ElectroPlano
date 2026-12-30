@@ -31,6 +31,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.ElectroPlanoTheme
 import com.example.viewmodel.EditorViewModel
 import com.example.viewmodel.HomeViewModel
+import com.example.viewmodel.UiState
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -92,7 +93,8 @@ private fun AuthenticatedFlow(
         targetState = activeBlueprintId,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "app_route"
-    ) { bpId ->
+    ) { route ->
+        val bpId = route
         if (bpId == null) {
             HomeScreen(
                 viewModel = homeViewModel,
