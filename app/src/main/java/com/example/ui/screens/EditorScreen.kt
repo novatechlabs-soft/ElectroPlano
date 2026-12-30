@@ -95,6 +95,7 @@ import com.example.model.BlueprintRoom
 import com.example.model.CircuitType
 import com.example.model.ElectricalCatalog
 import com.example.model.SheetStyle
+import com.example.panels.ui.Blueprint3DPreview
 import com.example.ui.theme.BlueprintNavy
 import com.example.ui.theme.ElectricAmber
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -124,6 +125,7 @@ fun EditorScreen(
     var showInspector by remember { mutableStateOf(false) }
     var showRoomInspector by remember { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var is3dView by remember(blueprint?.id) { mutableStateOf(false) }
     var pendingRoomBounds by remember { mutableStateOf<RectF?>(null) }
     var roomNameInput by remember { mutableStateOf("Sala") }
 
@@ -186,6 +188,9 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = { is3dView = !is3dView }) {
+                        Text(if (is3dView) "2D" else "3D", color = ElectricAmber, fontWeight = FontWeight.Bold)
+                    }
                     IconButton(
                         onClick = { showSchedule = true },
                         modifier = Modifier.testTag("open_schedule_button")
@@ -369,6 +374,15 @@ fun EditorScreen(
                     SheetStyle.DARK_CAD -> Color(0xFF020617)
                 }
 
+                if (is3dView) {
+                    Blueprint3DPreview(
+                        blueprint = blueprint,
+                        rooms = dataState.rooms,
+                        components = dataState.components,
+                        wires = dataState.wires,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -667,6 +681,7 @@ fun EditorScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
