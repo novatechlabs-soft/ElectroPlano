@@ -25,9 +25,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.auth.authStateFlow
 import com.example.auth.signOut
 import com.example.data.BlueprintRepository
-import com.example.panels.data.PanelRepository
-import com.example.panels.ui.PanelEditorScreen
-import com.example.panels.ui.PanelScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.EditorScreen
 import com.example.ui.screens.HomeScreen
@@ -80,8 +77,6 @@ private fun AuthenticatedFlow(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var activeBlueprintId by remember { mutableStateOf<String?>(null) }
-    var activePanelId by remember { mutableStateOf<String?>(null) }
-    var showPanels by remember { mutableStateOf(false) }
 
     val homeViewModel: HomeViewModel = viewModel(
         key = "home_$currentUserId",
@@ -94,40 +89,18 @@ private fun AuthenticatedFlow(
         }
     )
 
-    val panelRepository = remember(context) {
-        val appContext = context.applicationContext
-        val db = FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
-        PanelRepository(db)
-    }
-
     AnimatedContent(
-        targetState = Triple(activeBlueprintId, activePanelId, showPanels),
+        targetState = activeBlueprintId,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "app_route"
     ) { route ->
-        val bpId = route.first
-        val panelId = route.second
-        val panelsOpen = route.third
-        if (bpId == null && panelId != null) {
-            PanelEditorScreen(
-                panelId = panelId,
-                repository = panelRepository,
-                onBack = { activePanelId = null }
-            )
-        } else if (bpId == null && panelsOpen) {
-            PanelScreen(
-                repository = panelRepository,
-                blueprints = (homeViewModel.blueprintsState.value as? UiState.Success)?.data.orEmpty(),
-                onBack = { showPanels = false },
-                onOpenPanel = { id -> activePanelId = id }
-            )
-        } else if (bpId == null) {
+        val bpId = route
+        if (bpId == null) {
             HomeScreen(
                 viewModel = homeViewModel,
                 userDisplayName = displayName,
                 userEmail = email,
                 onOpenBlueprint = { id -> activeBlueprintId = id },
-                onOpenPanels = { showPanels = true },
                 onSignOut = { signOut(credentialManager, scope) }
             )
         } else {
