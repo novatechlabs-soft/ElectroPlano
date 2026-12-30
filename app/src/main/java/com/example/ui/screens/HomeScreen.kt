@@ -87,7 +87,6 @@ fun HomeScreen(
     userDisplayName: String,
     userEmail: String,
     onOpenBlueprint: (String) -> Unit,
-    onOpenPanels: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
@@ -161,9 +160,6 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = onOpenPanels) {
-                        Text("Tableros", color = Color.White)
-                    }
                     IconButton(
                         onClick = onSignOut,
                         modifier = Modifier.testTag("sign_out_button")
